@@ -1,10 +1,10 @@
 # ThermoQ — Python dependencies (for running / developing from source)
 # GUI uses stdlib tkinter (no pip package). On Linux: sudo apt install python3-tk
 #
-# App version: 1.0.2
-# Windows end users: download ThermoQ-1.0.2-Windows-Setup.exe from
+# App version: 1.0.3
+# Windows end users: download ThermoQ-1.0.3-Windows-Setup.exe from
 #   https://github.com/JunHuaBai96/ThermoQ/releases/latest
-#   (Release title: "ThermoQ 1.0.2 Windows Setup") — no pip install needed.
+#   (Release title: "ThermoQ 1.0.3 Windows Setup") — no pip install needed.
 #
 # Recommended Python: 3.10–3.12 (3.8+ usually works)
 

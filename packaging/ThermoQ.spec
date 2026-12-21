@@ -44,6 +44,15 @@ hiddenimports = [
     'skimage',
     'skimage.measure',
     'kaleido',
+    'trist',
+    'trist.pipeline',
+    'trist.plots',
+    'trist.display_smooth',
+    'trist.tangent',
+    'trist.field',
+    'trist.gibbs_io',
+    'trist.coords',
+    'trist.criterion',
 ]
 
 for pkg in (

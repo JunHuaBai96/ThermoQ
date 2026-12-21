@@ -15,7 +15,7 @@ from decimal import Decimal
 from periodic_table import PERIODIC_TABLE
 
 APP_NAME = 'ThermoQ'
-APP_VERSION = '1.0.2'
+APP_VERSION = '1.0.3'
 
 
 def resource_path(*parts):
@@ -1266,18 +1266,11 @@ def _exptc_gibbs_peek_axis_sample(folder, name_filter=None, max_files=12):
 
 def _extp_trist_solid_stable_mask(gl_grid, gs_grid, valid=None):
     """
-    Complete-solute-trapping (TriST) side of T0: solid more stable at the same C0.
+    Legacy T0-interior mask for the old workbook. Not the new TriST dome.
 
     Thermodynamic condition: Gs(C0) ≤ Gl(C0), i.e. dG = Gs − Gl ≤ 0.
-    (The opposite Gl ≤ Gs is the liquid-stable side and must not be used.)
-
-    Note on the geometric tangent-plane field
-    f(C0)=min_C[Gs(C)−T_Gl@C0(C)] (see _extp_trist_geometric_tangent_margin):
-    on this solid-stable side, evaluating at C=C0 gives
-        Gs(C0) − T_Gl(C0) = Gs(C0) − Gl(C0) ≤ 0,
-    hence f(C0) ≤ Gs−Gl ≤ 0 for every candidate. Thus f≤0 does not cut a
-    smaller dome inside T0; the TriST region is exactly {dG ≤ 0}, and the
-    TriST boundary coincides with the T0 line (dG = 0).
+    The new dome is {G_solid <= liquid tangent at C0}; its boundary is the
+    intersection, not this T0 line.
     """
     gl = np.asarray(gl_grid, dtype=np.float64)
     gs = np.asarray(gs_grid, dtype=np.float64)
@@ -1462,7 +1455,11 @@ def _extp_trist_geometric_tangent_margin(
     progress_fn=None,
 ):
     """
+    Diagnostic only. Does not define the trapping region or its boundary.
+
     Geometric tangent-plane margin in (cX, cY, G) space — NOT chemical potentials.
+    The new TriST dome is {G_solid <= liquid tangent at C0}. Same-composition
+    ΔG^ls = 0 is the T0 reference, not the dome boundary.
 
     At each candidate C0=(cX0,cY0) the liquid surface is replaced by the plane
         T(C) = Gl(C0) + g_x (cX−cX0) + g_y (cY−cY0),
@@ -1839,15 +1836,16 @@ def _extp_trist_build_and_save_workbook(
     t0_1d_df=None,
     fill_outside_hull=False,
     apply_simplex=True,
-    compute_geom_tangent=True,
+    compute_geom_tangent=False,
     force_coord_kind=None,
 ):
     """
     Compute T0_lines / TriST_boundaries / TriST_mask / optional _trist_cube.npz
     from merged Gibbs rows (same schema as Pandat TriST extract).
 
-    TriST region = {dG = Gs − Gl ≤ 0} (solid-stable / T0-interior).
-    TriST_boundaries = T0 contours (dG = 0). Cube stores dG as f_cube for viz.
+    Legacy workbook only: region written as {dG = Gs − Gl ≤ 0} (T0 interior).
+    TriST_boundaries here are T0 contours (dG = 0), not the new tangent-intersection
+    dome. Cube stores dG as f_cube for viz.
 
     Coordinates: prefer mole fractions x(*) when available (or convert from w(*)
     with molar masses). Rectangular grids are masked to the physical simplex
@@ -1856,6 +1854,9 @@ def _extp_trist_build_and_save_workbook(
 
     Optional geometric tangent margin f_geom is a plane fit in (cX,cY,G) space
     — not chemical potentials; see _extp_trist_geometric_tangent_margin.
+    It is off by default and must not define the region or the boundary.
+    The authoritative path is trist.run_pandat_folder: at C0, liquid tangent;
+    dome = {G_solid <= tangent}; boundary = intersection. T0 is a reference only.
     """
     if tr is None:
         tr = lambda k, d='': d
@@ -3895,22 +3896,26 @@ class ThermoQGUI:
                 'extp_close': 'Close',
                 'extp_tab_trist': 'TriST Zone',
                 'extp_trist_intro': (
-                    'Ternary complete solute trapping (TriST): from Pandat Gibbs All table files, pair LIQUID and '
-                    'solid (FCC/BCC) molar Gibbs energies at the same overall composition and temperature. '
-                    'T0 (same composition): Gs = Gl (dG = Gs − Gl = 0). Complete trapping requires Cl=Cs=C0 with '
-                    'thermodynamic condition Gs(C0) ≤ Gl(C0) — the solid-stable / T0-interior side '
-                    '(binary trapping dome lies under the T0 line). '
-                    'TriST region = {dG ≤ 0}. Primary T0 = T0_lines (2D ΔG=0 contours); T0_tie_1D is only an '
-                    'auxiliary per-T summary. TriST_boundaries should match T0_lines (Hausdorff check in Status). '
-                    'Coordinates prefer mole fractions x(*); multi-solid cells use lowest Gs (or preferred FCC/BCC/HCP). '
-                    'Optional f_geom_tangent is geometric in (cX,cY,G), not chemical potential. '
-                    'Outputs: T0_tie_1D, T0_lines, TriST_boundaries, TriST_mask, TriST_meta, and optionally the .npz.'
+                    'Complete solute trapping (TriST), Pandat All table_Gibbs. The new figures use the liquid '
+                    'Gibbs tangent at a composition C0: the dome is {G_solid <= that tangent}, and the boundary '
+                    'is the intersection with G_solid. Purple T0 (Gs = Gl) is a reference only, not the dome boundary. '
+                    'Enter ternary C0 and, if needed, the binary-edge composition; leave blank to use the suggested values '
+                    '(logged as suggested or user). Output folder: TriST_tangent_dome. '
+                    '“Build TriST workbook” and Visualize TriST still open the legacy workbook, whose region is the old '
+                    '{ΔG = Gs − Gl ≤ 0} set and whose boundary is T0. That workbook is not the new TriST result. '
+                    'Missing Gibbs energies are not filled in.'
                 ),
                 'extp_trist_coord_log': 'TriST coordinates: {note} (scale={scale:g})',
                 'extp_trist_folder': 'Gibbs folder (All table_Gibbs)',
                 'extp_fd_trist_folder': 'Select All table_Gibbs folder',
                 'extp_trist_out': 'Output Excel (TriST)',
-                'extp_trist_btn': 'Build TriST workbook',
+                'extp_trist_btn': 'Build legacy {ΔG≤0} / T0 workbook',
+                'extp_trist_cst_btn': 'Complete-trapping figures (tangent at C0)',
+                'extp_trist_cst_saved': 'Complete-trapping figures saved.\n\n{path}\n\nDome = {{G_solid <= liquid tangent at C0}}. Boundary = intersection with G_solid. T0 is a reference only. Not for Letter figures until you check them.',
+                'extp_trist_c0_x': 'Ternary C0, x (blank = suggested)',
+                'extp_trist_c0_y': 'Ternary C0, y (blank = suggested)',
+                'extp_trist_c0_binary': 'Binary-edge composition (blank = suggested)',
+                'extp_trist_c0_bad': 'C0 must be a mole fraction. Fill both ternary coordinates, or leave both blank.',
                 'extp_trist_need_folder': 'Please select a valid Gibbs (All table_Gibbs) folder!',
                 'extp_trist_no_files': 'No CSV or DAT files found in the Gibbs folder!',
                 'extp_trist_no_data': (
@@ -3926,7 +3931,7 @@ class ThermoQGUI:
                 'extp_trist_viz_y': 'Y:',
                 'extp_trist_viz_mask_mesh': 'Continuous TriST dome (ΔG=0 isosurface; needs _trist_cube.npz)',
                 'extp_trist_viz_filter': 'Filter',
-                'extp_trist_viz_only_trist': 'Only dG ≤ 0 (Gs ≤ Gl)',
+                'extp_trist_viz_only_trist': 'Legacy: only dG ≤ 0 (T0 interior, not the new dome)',
                 'extp_trist_viz_tmin': 'T min:',
                 'extp_trist_viz_tmax': 'T max:',
                 'extp_trist_viz_html': 'Output HTML',
@@ -3976,7 +3981,7 @@ class ThermoQGUI:
                 'extp_trist_legend_mask_vol': 'TriST inside (volume, dG ≤ 0)',
                 'extp_trist_legend_boundary': 'TriST boundary (ΔG=0 / T0)',
                 'extp_trist_legend_t0': 'T0 line (dG=0)',
-                'extp_trist_saved': 'TriST workbook saved.\n\n{path}\n\nSheets: {sheets}\nMerged rows: {n}',
+                'extp_trist_saved': 'Legacy workbook saved (old {ΔG ≤ 0} / T0 result, not the new tangent dome).\n\n{path}\n\nSheets: {sheets}\nMerged rows: {n}',
                 'extp_trist_skip': 'Skipped {file}: {reason}',
                 'extp_trist_done_log': 'Done. Files processed: {ok}, skipped: {skip}.',
                 'tbatch_fd_tpl0': 'Select Template0 File',
@@ -4325,13 +4330,11 @@ class ThermoQGUI:
                 'exptc_tab_t0': 'T-zero',
                 'exptc_tab_trist': 'TriST Zone',
                 'exptc_trist_intro': (
-                    'Extract Gibbs energies GMR(PHASE) vs composition from Thermo-Calc *_Gibbs.exp files '
-                    '(sections marked by "$ PLOTTED COLUMNS ARE : W(*) and GMR(PHASE)"), build a TriST workbook, '
-                    'and visualize TriST boundaries like Extract Pandat Results → TriST Zone. '
-                    'TriST = solid-stable side of T0: Gs(C0) ≤ Gl(C0) (dG ≤ 0); boundaries = T0 lines. '
-                    'When a ternary solvent can be inferred, w(*) are converted to x(*); grids use the physical '
-                    'simplex and do not nearest-fill outside the data hull. Optional f_geom_tangent is geometric '
-                    'in (cX,cY,G), not chemical potential.'
+                    'Thermo-Calc TriST page: this page does not run the new tangent-at-C0 calculation. '
+                    'It only reads *_Gibbs.exp files and builds the legacy workbook, whose region is '
+                    '{ΔG = Gs − Gl ≤ 0} and whose boundary is T0. That result is not the new TriST dome. '
+                    'The new figures are on Extract Pandat Results → TriST Zone, from Pandat All table_Gibbs. '
+                    'If Gibbs values are missing, the page reports an error and does not invent G.'
                 ),
                 'exptc_trist_folder': 'Folder with Gibbs .exp files (recursive)',
                 'exptc_fd_trist_folder': 'Select folder with Thermo-Calc Gibbs .exp files',
@@ -4913,15 +4916,12 @@ class ThermoQGUI:
                 'extp_close': '关闭',
                 'extp_tab_trist': 'TriST 区域',
                 'extp_trist_intro': (
-                    '三元完全溶质截留（TriST）：从 Pandat Gibbs 全表 CSV/DAT 中，在相同整体成分与温度下配对 LIQUID 与 '
-                    '固相（FCC/BCC 等）的摩尔 Gibbs 能。T0（同成分）：Gs=Gl（dG=Gs−Gl=0）。'
-                    '完全截留要求 Cl=Cs=C0，热力学条件为 Gs(C0)≤Gl(C0)，即固稳侧 / T0 内侧'
-                    '（二元示意图中截留穹隆在 T0 线之下）。'
-                    'TriST 区域 = {dG≤0}。主 T0 = T0_lines（二维 ΔG=0 轮廓）；T0_tie_1D 仅为按温度的辅助摘要。'
-                    'TriST_boundaries 应与 T0_lines 一致（Status 中输出 Hausdorff 检查）。'
-                    '坐标优先 x(*)；多固相时取最低 Gs（或优先 FCC/BCC/HCP）。'
-                    '可选 f_geom_tangent 为几何切平面，不是严格化学势。'
-                    '输出：T0_tie_1D、T0_lines、TriST_boundaries、TriST_mask、TriST_meta 及可选 .npz。'
+                    '完全溶质截留（TriST），Pandat All table_Gibbs。新图在成分 C0 处作液相 Gibbs 能的切线/切面：'
+                    '穹隆是 {G_solid ≤ 该切线/切面}，边界是与 G_solid 的交线。紫色 T0（Gs = Gl）只作参照，不是穹隆边界。'
+                    '可填写三元 C0 和二元边上的成分；留空则用建议值，日志会写明是建议值还是用户值。'
+                    '输出目录为 TriST_tangent_dome。'
+                    '「生成旧版 {ΔG≤0} / T0 工作簿」和「TriST 可视化」仍打开旧工作簿，其区域是旧的 {ΔG=Gs−Gl≤0}，边界是 T0，'
+                    '不能当作新的 TriST 结果。缺 Gibbs 数据会报错，不会补假的 G。'
                 ),
                 'extp_trist_coord_log': 'TriST 坐标：{note}（标度={scale:g}）',
                 'extp_trist_cube_log': '已保存三维 ΔG=Gs−Gl 场（等值面 ΔG=0 = T0 / TriST 边界）：{path}',
@@ -4941,7 +4941,13 @@ class ThermoQGUI:
                 'extp_trist_folder': 'Gibbs 文件夹（All table_Gibbs）',
                 'extp_fd_trist_folder': '选择 All table_Gibbs 文件夹',
                 'extp_trist_out': '输出 Excel（TriST）',
-                'extp_trist_btn': '生成 TriST 工作簿',
+                'extp_trist_btn': '生成旧版 {ΔG≤0} / T0 工作簿',
+                'extp_trist_cst_btn': '完全溶质截留图（C0 处切线/切面）',
+                'extp_trist_cst_saved': '完全溶质截留图已保存。\n\n{path}\n\n穹隆 = {{G_solid ≤ C0 处液相切线/切面}}，边界 = 与 G_solid 的交线。T0 只作参照。目视确认前不要用于 Letter 出图。',
+                'extp_trist_c0_x': '三元 C0 的 x（留空=建议值）',
+                'extp_trist_c0_y': '三元 C0 的 y（留空=建议值）',
+                'extp_trist_c0_binary': '二元边上的成分（留空=建议值）',
+                'extp_trist_c0_bad': 'C0 必须是摩尔分数。三元两个坐标要么都填，要么都留空。',
                 'extp_trist_need_folder': '请选择有效的 Gibbs（All table_Gibbs）文件夹！',
                 'extp_trist_no_files': 'Gibbs 文件夹中未找到 CSV 或 DAT 文件！',
                 'extp_trist_no_data': '未得到合并行。请确认每份文件含 phase_name、T、w(*)，以及固相与 LIQUID 的 G 列，且两相在相同 (T, w*) 上成对出现。',
@@ -4958,7 +4964,7 @@ class ThermoQGUI:
                 'extp_trist_legend_boundary': 'TriST 边界（ΔG=0 / T0）',
                 'extp_trist_legend_t0': 'T0 线（dG=0）',
                 'extp_trist_viz_filter': '筛选',
-                'extp_trist_viz_only_trist': '仅 dG ≤ 0（Gs ≤ Gl）',
+                'extp_trist_viz_only_trist': '旧版：仅 dG ≤ 0（T0 内侧，不是新穹隆）',
                 'extp_trist_viz_tmin': 'T 最小：',
                 'extp_trist_viz_tmax': 'T 最大：',
                 'extp_trist_viz_html': '输出 HTML',
@@ -4989,7 +4995,7 @@ class ThermoQGUI:
                     '立方体内存约 nT·N²·4 字节（如 N=80、50 个温度 ≈ 1.3 MB）。'
                     '建议 40–80；N>100 明显更慢、更占内存。固相空=取最低 Gs。'
                 ),
-                'extp_trist_saved': '已保存 TriST 工作簿。\n\n{path}\n\n工作表：{sheets}\n合并行数：{n}',
+                'extp_trist_saved': '已保存旧版工作簿（旧的 {ΔG≤0} / T0 结果，不是新的切线穹隆）。\n\n{path}\n\n工作表：{sheets}\n合并行数：{n}',
                 'extp_trist_skip': '跳过 {file}：{reason}',
                 'extp_trist_done_log': '完成。已处理文件：{ok}，跳过：{skip}。',
                 'tbatch_fd_tpl0': '选择 Template0 文件',
@@ -5321,12 +5327,10 @@ class ThermoQGUI:
                 'exptc_tab_t0': 'T-zero',
                 'exptc_tab_trist': 'TriST 区域',
                 'exptc_trist_intro': (
-                    '从 Thermo-Calc 的 *_Gibbs.exp 文件提取 Gibbs 能 GMR(相) 随成分变化的数据'
-                    '（由 "$ PLOTTED COLUMNS ARE : W(*) and GMR(相名)" 标记的数据段），'
-                    '生成 TriST 工作簿并可视化 TriST 边界（与 Extract Pandat Results → TriST Zone 类似）。'
-                    'TriST = T0 固稳侧：Gs(C0)≤Gl(C0)（dG≤0）；边界即 T0 线。'
-                    '若可推断三元溶剂，则将 w(*) 换算为 x(*)；网格限制在物理单纯形内，凸包外不做 nearest 填充。'
-                    '可选 f_geom_tangent 为 (cX,cY,G) 几何切平面，不是严格化学势。'
+                    'Thermo-Calc 的 TriST 页目前不能走新的 C0 切线/切面计算。'
+                    '本页只读取 *_Gibbs.exp 并生成旧版工作簿：区域是 {ΔG=Gs−Gl≤0}，边界是 T0，不是新的 TriST 穹隆。'
+                    '新图在 Extract Pandat Results → TriST 区域，数据路径是 Pandat All table_Gibbs。'
+                    '若缺少 Gibbs 值，本页报错，不会补假的 G。'
                 ),
                 'exptc_trist_folder': 'Gibbs .exp 文件夹（递归搜索）',
                 'exptc_fd_trist_folder': '选择 Thermo-Calc Gibbs .exp 文件夹',
@@ -20196,6 +20200,80 @@ class ThermoQGUI:
         )
         btn_extp_trist_run.pack(anchor=tk.CENTER, pady=5)
 
+        trist_c0_frame = ttk.Frame(trist_build_row)
+        trist_c0_frame.pack(fill=tk.X, pady=(8, 2))
+        trist_c0x_var = tk.StringVar(value='')
+        trist_c0y_var = tk.StringVar(value='')
+        trist_c0b_var = tk.StringVar(value='')
+        lbl_trist_c0x = ttk.Label(trist_c0_frame, text=self.tr('extp_trist_c0_x', 'Ternary C0, x (blank = suggested)'))
+        lbl_trist_c0x.pack(side=tk.LEFT, padx=(0, 4))
+        ttk.Entry(trist_c0_frame, textvariable=trist_c0x_var, width=10).pack(side=tk.LEFT, padx=(0, 8))
+        lbl_trist_c0y = ttk.Label(trist_c0_frame, text=self.tr('extp_trist_c0_y', 'Ternary C0, y (blank = suggested)'))
+        lbl_trist_c0y.pack(side=tk.LEFT, padx=(0, 4))
+        ttk.Entry(trist_c0_frame, textvariable=trist_c0y_var, width=10).pack(side=tk.LEFT, padx=(0, 8))
+        lbl_trist_c0b = ttk.Label(trist_c0_frame, text=self.tr('extp_trist_c0_binary', 'Binary-edge composition (blank = suggested)'))
+        lbl_trist_c0b.pack(side=tk.LEFT, padx=(0, 4))
+        ttk.Entry(trist_c0_frame, textvariable=trist_c0b_var, width=10).pack(side=tk.LEFT)
+
+        def run_trist_cst_figures():
+            folder = trist_folder_var.get().strip()
+            if not folder or not os.path.isdir(folder):
+                messagebox.showwarning(
+                    self.tr('dlg_warning', 'Warning'),
+                    self.tr('extp_trist_need_folder', 'Please select a valid Gibbs (All table_Gibbs) folder!'),
+                )
+                return
+            try:
+                from trist.pipeline import parse_gui_c0, run_pandat_folder
+                c0_x, c0_y, c0_binary = parse_gui_c0(
+                    trist_c0x_var.get(), trist_c0y_var.get(), trist_c0b_var.get(),
+                )
+            except ValueError:
+                messagebox.showwarning(
+                    self.tr('dlg_warning', 'Warning'),
+                    self.tr(
+                        'extp_trist_c0_bad',
+                        'C0 must be a mole fraction. Fill both ternary coordinates, or leave both blank.',
+                    ),
+                )
+                return
+            out_dir = os.path.join(os.path.dirname(os.path.abspath(folder)), 'TriST_tangent_dome')
+            trist_log(
+                'Tangent dome: at C0, liquid tangent of G_liquid; dome is G_solid on or below that tangent; '
+                'boundary is the intersection. T0 is a reference only.'
+            )
+            try:
+                manifest = run_pandat_folder(
+                    folder, out_dir, ngrid=61, log=trist_log,
+                    c0_x=c0_x, c0_y=c0_y, c0_binary=c0_binary,
+                )
+            except Exception as exc:
+                messagebox.showerror(self.tr('dlg_error', 'Error'), str(exc))
+                return
+            trist_log(
+                'C0 ternary {src}: ({x:.4f}, {y:.4f}); binary edge {bsrc}: {b:.4f}'.format(
+                    src=manifest.get('c0_ternary_source', ''),
+                    x=float(manifest.get('c0_x', float('nan'))),
+                    y=float(manifest.get('c0_y', float('nan'))),
+                    bsrc=manifest.get('c0_binary_source', ''),
+                    b=float(manifest.get('c0_binary', float('nan'))),
+                )
+            )
+            messagebox.showinfo(
+                self.tr('dlg_success', 'Success'),
+                self.tr(
+                    'extp_trist_cst_saved',
+                    'Complete-trapping figures saved.\n\n{path}',
+                ).format(path=manifest.get('figures', {}).get('evolution', out_dir)),
+            )
+
+        btn_extp_trist_cst = ttk.Button(
+            trist_build_row,
+            text=self.tr('extp_trist_cst_btn', 'Complete-trapping figures (tangent at C0)'),
+            command=run_trist_cst_figures,
+        )
+        btn_extp_trist_cst.pack(anchor=tk.CENTER, pady=2)
+
         # Visualization (Plotly)
         viz_frame = ttk.LabelFrame(tab_trist, text=self.tr('extp_trist_viz', 'Visualize TriST'), padding="10")
         viz_frame.pack(fill=tk.X, pady=(0, 10))
@@ -21310,7 +21388,11 @@ class ThermoQGUI:
                 trist_out_frame.config(text=self.tr('extp_trist_out', 'Output Excel (TriST)'))
                 btn_extp_trist_out.config(text=self.tr('pandat_browse', 'Browse'))
                 trist_status_frame.config(text=self.tr('extp_status', 'Status'))
-                btn_extp_trist_run.config(text=self.tr('extp_trist_btn', 'Build TriST workbook'))
+                btn_extp_trist_run.config(text=self.tr('extp_trist_btn', 'Build legacy {ΔG≤0} / T0 workbook'))
+                btn_extp_trist_cst.config(text=self.tr('extp_trist_cst_btn', 'Complete-trapping figures (tangent at C0)'))
+                lbl_trist_c0x.config(text=self.tr('extp_trist_c0_x', 'Ternary C0, x (blank = suggested)'))
+                lbl_trist_c0y.config(text=self.tr('extp_trist_c0_y', 'Ternary C0, y (blank = suggested)'))
+                lbl_trist_c0b.config(text=self.tr('extp_trist_c0_binary', 'Binary-edge composition (blank = suggested)'))
                 viz_frame.config(text=self.tr('extp_trist_viz', 'Visualize TriST'))
                 trist_lbl_viz_src.config(text=self.tr('extp_trist_viz_src', 'TriST workbook (.xlsx)'))
                 trist_lbl_viz_sheet.config(text=self.tr('extp_trist_viz_sheet', 'Data sheet'))
@@ -27107,6 +27189,25 @@ class ThermoQGUI:
         self._register_tool_lang_refresh(_refresh_liqvec_lang)
         _refresh_liqvec_lang()
 
+def _maybe_run_trist_cst(argv):
+    """python main.py --trist-cst --folder DIR --out DIR [--solvent Al]"""
+    if '--trist-cst' not in argv:
+        return False
+    import matplotlib
+    matplotlib.use('Agg')
+    forwarded = []
+    skip = False
+    for arg in argv[1:]:
+        if skip:
+            skip = False
+            continue
+        if arg == '--trist-cst':
+            continue
+        forwarded.append(arg)
+    from trist.pipeline import main as trist_main
+    raise SystemExit(trist_main(forwarded))
+
+
 def main():
     _ensure_writable_cwd()
     # Create the root window first
@@ -27126,4 +27227,5 @@ def main():
     root.mainloop()
 
 if __name__ == "__main__":
-    main() 
+    if not _maybe_run_trist_cst(sys.argv):
+        main() 

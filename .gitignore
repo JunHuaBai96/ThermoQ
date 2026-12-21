@@ -7,6 +7,8 @@ __pycache__/
 venv/
 env/
 test/_trist_compare_tmp/
+test/_trist_*/
+test/_trist_readonly_hash_*.json
 dist/
 build/
 packaging/*.pyc

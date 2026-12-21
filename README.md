@@ -10,7 +10,7 @@
 
 ThermoQ is a desktop application for thermodynamic workflows (Pandat / Thermo-Calc data ingestion, batch computations, and rich visualization).
 
-**Current release: [ThermoQ 1.0.2 Windows Setup](https://github.com/JunHuaBai96/ThermoQ/releases/latest)** — download `ThermoQ-1.0.2-Windows-Setup.exe` (no Python required).
+**Current release: [ThermoQ 1.0.3 Windows Setup](https://github.com/JunHuaBai96/ThermoQ/releases/latest)** — download `ThermoQ-1.0.3-Windows-Setup.exe` (no Python required).
 
 ### Highlights
 
@@ -21,7 +21,7 @@ ThermoQ is a desktop application for thermodynamic workflows (Pandat / Thermo-Ca
 - **In-window plot preview**: after **Plot**, figures appear in the UI; keep exporting to disk, then use **Save As…** / **Open** for a custom path and format (PNG/JPEG/PDF/…; HTML opens in the browser).
 - **Pandat import**: load `P.xlsx`, `Ts.xlsx` (required) and `P-S.xlsx`, `Ts-S.xlsx` (optional).
 - **Results viewer**: save results as **Excel / CSV / TXT / DAT**.
-- **Windows installer (published)**: official GitHub Release **ThermoQ 1.0.2 Windows Setup** provides `ThermoQ-1.0.2-Windows-Setup.exe`. Packaging notes for rebuilds: `packaging/README.md`.
+- **Windows installer (published)**: official GitHub Release **ThermoQ 1.0.3 Windows Setup** provides `ThermoQ-1.0.3-Windows-Setup.exe`. Packaging notes for rebuilds: `packaging/README.md`.
 
 ### Main workflows
 
@@ -96,31 +96,26 @@ Shared behavior (where Plot is available): generate → **preview in the window*
   - **Miscibility Gap**: export phase boundary curves vs temperature to **`miscibility_gap.xlsx`**; temperature from filename; Phase from `$ PLOTTED` lines.
   - **T-zero**: extract `T0 (K)` vs composition and export `t_zero.xlsx`.
   - **TriST Zone** (Thermo-Calc Gibbs):
-    - Recursively read `*_Gibbs.exp` (default filter `.*_Gibbs.exp$`); parse `$ PLOTTED COLUMNS ARE : W(*) and GMR(PHASE)` sections.
-    - Pair LIQUID and solid at the same *T* and composition; TriST region = `{ΔG ≤ 0}` with `ΔG = Gs − Gl`.
-    - **Solid**: default lowest `Gs` at each `(T, C*)`, or prefer FCC / BCC / HCP.
-    - Export TriST workbook (`T0_lines` primary check standard, `T0_tie_1D` aux, `TriST_boundaries`, `TriST_mask` with `below_T0_dG_le_0`, `TriST_meta`) and optional `_trist_cube.npz`.
-    - **Settings**: 2D plane prefers `x(*)` when available; grid size *N*; axes auto-detected from folder sample.
-    - **Visualize TriST**: Plotly / 2D / 3D / GIF; default **Overlay T0_lines**; Status / `TriST_meta` report Hausdorff and mask⊂T0 checks.
+    - This page does **not** run the new tangent-at-C0 calculation. It only builds the legacy workbook.
+    - Legacy region = `{ΔG ≤ 0}` with `ΔG = Gs − Gl`; legacy boundary = T0. That is not the new TriST dome.
+    - Recursively read `*_Gibbs.exp`; missing Gibbs values are reported, not invented.
+    - **Visualize TriST** on this page opens the legacy workbook.
   - **Template1 (optional, all four tabs)**: after processing, generate abnormal-point **`.tcm`** files from Status error records using a Template1 reference (`%Element%`, `%T%` placeholders).
 - **Extract Pandat Results**
   - **P/Ts (Lever/Scheil)**: read Pandat All table folders (`.csv` / `.dat`) and generate `P.xlsx`, `Ts.xlsx`, `P-S.xlsx`, `Ts-S.xlsx`; supports **Import to ThermoQ** for one-click import after extraction.
   - **T-zero**: read `All table_T0` and export `T0.xlsx` with normalized `w(Element)` columns.
   - **TriST Zone** (Pandat Gibbs):
-    - Read `All table_Gibbs` and pair LIQUID + solid Gibbs energies at the same \(T\) and composition (`ΔG = Gs − Gl`; region `{ΔG ≤ 0}`).
-    - Same solid preference, `T0_lines` check standard, `TriST_meta`, and `below_T0_dG_le_0` as the Thermo-Calc tab.
-    - Optionally saves `_trist_cube.npz` for smooth `ΔG = 0` boundary rendering.
-    - **Visualize TriST**: Plotly / 2D / 3D / GIF with in-window preview; user-selected `x(*)` / `w(*)` plane (X/Y), \(z=T\); default overlay `T0_lines`.
-      - `TriST_boundaries`: discrete lines (**Boundary lines every (K)**) and optional smooth surface.
-      - `TriST_mask`: point cloud and/or Mesh3d (per temperature).
-      - Export: interactive HTML and static images (format selectable; static Plotly images need `kaleido`).
+    - **Complete-trapping figures** use the liquid Gibbs tangent at C0. Dome = `{G_solid <= tangent}`; boundary = intersection with `G_solid`. T0 is a reference only.
+    - Enter ternary C0 and the binary-edge composition, or leave them blank to use suggested values. Output folder: `TriST_tangent_dome`.
+    - Figures include evolution, 3D dome, isotherms, radial T–X rays, and a binary self-check.
+    - **Build legacy workbook** and **Visualize TriST** still open the old `{ΔG ≤ 0}` / T0 workbook. That is not the new result.
 
 ### Installation
 
 #### Windows end users (recommended)
 
-1. Open the GitHub Release **[ThermoQ 1.0.2 Windows Setup](https://github.com/JunHuaBai96/ThermoQ/releases/latest)**.
-2. Download **`ThermoQ-1.0.2-Windows-Setup.exe`**.
+1. Open the GitHub Release **[ThermoQ 1.0.3 Windows Setup](https://github.com/JunHuaBai96/ThermoQ/releases/latest)**.
+2. Download **`ThermoQ-1.0.3-Windows-Setup.exe`**.
 3. Run the installer (administrator elevation may be required for Program Files).
 4. Launch **ThermoQ** from the Start Menu or Desktop shortcut.
 
@@ -166,7 +161,7 @@ python main.py
 
 ThermoQ 是一个用于热力学计算工作流的桌面应用（支持 Pandat / Thermo-Calc 数据导入、批量计算与可视化）。
 
-**当前发布：[ThermoQ 1.0.2 Windows Setup](https://github.com/JunHuaBai96/ThermoQ/releases/latest)** — 下载 `ThermoQ-1.0.2-Windows-Setup.exe`（无需安装 Python）。
+**当前发布：[ThermoQ 1.0.3 Windows Setup](https://github.com/JunHuaBai96/ThermoQ/releases/latest)** — 下载 `ThermoQ-1.0.3-Windows-Setup.exe`（无需安装 Python）。
 
 ### 亮点功能
 
@@ -177,7 +172,7 @@ ThermoQ 是一个用于热力学计算工作流的桌面应用（支持 Pandat /
 - **界面内图预览**：点击 **绘图 / Plot** 后在窗口内显示图像；仍写入默认导出文件，可用 **另存为…** / **打开** 自定义路径与格式（PNG/JPEG/PDF 等；HTML 用浏览器打开）。
 - **Pandat 导入**：支持 `P.xlsx`、`Ts.xlsx`（必需）和 `P-S.xlsx`、`Ts-S.xlsx`（可选）。
 - **结果窗口**：支持保存 **Excel / CSV / TXT / DAT**。
-- **Windows 安装包（已发布）**：GitHub Release **ThermoQ 1.0.2 Windows Setup** 提供 `ThermoQ-1.0.2-Windows-Setup.exe`。本地重打包见 `packaging/README.md`。
+- **Windows 安装包（已发布）**：GitHub Release **ThermoQ 1.0.3 Windows Setup** 提供 `ThermoQ-1.0.3-Windows-Setup.exe`。本地重打包见 `packaging/README.md`。
 
 ### 主要工作流
 
@@ -248,31 +243,26 @@ ThermoQ 是一个用于热力学计算工作流的桌面应用（支持 Pandat /
   - **Miscibility Gap（混溶隙）**：导出相边界曲线与温度至 **`miscibility_gap.xlsx`**；温度来自文件名；Phase 来自 `$ PLOTTED`。
   - **T-zero**：提取 `T0 (K)` 与成分，导出 `t_zero.xlsx`。
   - **TriST 区域（Thermo-Calc Gibbs）**：
-    - 递归读取 `*_Gibbs.exp`（默认 `.*_Gibbs.exp$`）；解析 `$ PLOTTED COLUMNS ARE : W(*) and GMR(相名)` 数据段。
-    - 在相同 *T* 与成分下配对 LIQUID 与固相；TriST 区域 = `{ΔG≤0}`，`ΔG=Gs−Gl`。
-    - **固相**：默认各 `(T,C*)` 取最低 `Gs`，或优先 FCC/BCC/HCP。
-    - 导出工作簿（`T0_lines` 为检查标准，`T0_tie_1D` 为辅助，`TriST_boundaries`，`TriST_mask` 含 `below_T0_dG_le_0`，`TriST_meta`）及可选 `_trist_cube.npz`。
-    - **设置**：坐标优先 `x(*)`；插值网格 *N*；浏览文件夹后自动识别可用轴。
-    - **Visualize TriST**：Plotly / 2D / 3D / GIF；默认**叠加 T0_lines**；Status / `TriST_meta` 输出 Hausdorff 与 mask⊂T0 检查。
+    - 本页**不能**走新的 C0 切线/切面计算，只生成旧版工作簿。
+    - 旧区域 = `{ΔG≤0}`，`ΔG=Gs−Gl`；旧边界 = T0。这不是新的 TriST 穹隆。
+    - 递归读取 `*_Gibbs.exp`；缺 Gibbs 值时报错，不补假的 G。
+    - 本页的 **Visualize TriST** 打开的是旧版工作簿。
   - **Template1（可选，四个标签页共用逻辑）**：处理完成后，根据 Status 中的错误记录与 Template1 参考文件（`%元素%`、`%T%`）生成异常点 **`.tcm`**。
 - **Extract Pandat Results**
   - **P/Ts (Lever/Scheil)**：读取 Pandat All table 文件夹（支持 `.csv/.dat`）生成 `P.xlsx`、`Ts.xlsx`、`P-S.xlsx`、`Ts-S.xlsx`；并支持 **Import to ThermoQ** 一键导入。
   - **T-zero**：读取 `All table_T0` 导出 `T0.xlsx`（`w(Element)` 列会规范化合并）。
   - **TriST Zone（Pandat Gibbs）**：
-    - 读取 `All table_Gibbs`，在相同 \(T\) 与成分下配对 LIQUID 与固相（`ΔG=Gs−Gl`；区域 `{ΔG≤0}`）。
-    - 固相偏好、`T0_lines` 检查标准、`TriST_meta`、`below_T0_dG_le_0` 与 Thermo-Calc 页一致。
-    - 可选生成 `_trist_cube.npz`，用于 `ΔG=0` 光滑边界面。
-    - **Visualize TriST**：Plotly / 2D / 3D / GIF，界面内预览；`x(*)`/`w(*)` 平面（X/Y），\(z=T\)；默认叠加 `T0_lines`。
-      - `TriST_boundaries`：离散温度折线（**Boundary lines every (K)**）与可选光滑曲面。
-      - `TriST_mask`：点云与/或每温度 Mesh3d。
-      - 导出：交互 HTML 与静态图片（静态 Plotly 图需 `kaleido`）。
+    - **完全溶质截留图**在 C0 处作液相 Gibbs 能切线/切面。穹隆 = `{G_solid ≤ 切线/切面}`；边界 = 与 `G_solid` 的交线。T0 只作参照。
+    - 可填写三元 C0 和二元边上的成分；留空则用建议值。输出目录：`TriST_tangent_dome`。
+    - 输出包括区域演化、立体穹隆、等温切面、放射状 T–X 截面，以及二元自检图。
+    - **生成旧版工作簿**和 **Visualize TriST** 仍打开旧的 `{ΔG≤0}` / T0 结果，不能当作新结果。
 
 ### 安装与运行
 
 #### Windows 普通用户（推荐）
 
-1. 打开 GitHub Release **[ThermoQ 1.0.2 Windows Setup](https://github.com/JunHuaBai96/ThermoQ/releases/latest)**。
-2. 下载 **`ThermoQ-1.0.2-Windows-Setup.exe`**。
+1. 打开 GitHub Release **[ThermoQ 1.0.3 Windows Setup](https://github.com/JunHuaBai96/ThermoQ/releases/latest)**。
+2. 下载 **`ThermoQ-1.0.3-Windows-Setup.exe`**。
 3. 运行安装程序（安装到 Program Files 时可能需要管理员权限）。
 4. 从开始菜单或桌面快捷方式启动 **ThermoQ**。
 
